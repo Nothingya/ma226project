@@ -1,0 +1,978 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Car Suspension Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* page layout: one column, five numbered parts (same order as the project instructions) */
+:root {
+  --bg: #edf1f4;
+  --panel: #ffffff;
+  --ink: #13202b;
+  --muted: #55687a;
+  --rule: #c7d1db;
+  --grid: #dde4ea;
+  --accent: #1f55d6;
+  --accent-soft: #e1e9fb;
+  --amber: #b86f00;
+  --good: #187a50;
+  --warn: #b4481a;
+  --f-display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e151c; --panel: #152029; --ink: #e2e9f0; --muted: #93a4b5; --rule: #2b3a47; --grid: #23313d;
+    --accent: #78a2ff; --accent-soft: #1b2a45; --amber: #f0b040; --good: #4cc28a; --warn: #f08a5a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e151c; --panel: #152029; --ink: #e2e9f0; --muted: #93a4b5; --rule: #2b3a47; --grid: #23313d;
+  --accent: #78a2ff; --accent-soft: #1b2a45; --amber: #f0b040; --good: #4cc28a; --warn: #f08a5a;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--f-body); font-size: 16px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 48px;
+}
+.wrap { max-width: 1000px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--f-display); font-weight: 600; line-height: 1.1; text-wrap: balance; margin: 0; letter-spacing: 0.01em; }
+h1 { font-size: clamp(2.3rem, 6vw, 3.4rem); }
+h2 { font-size: clamp(1.8rem, 4vw, 2.4rem); }
+h3 { font-size: 1.4rem; margin-top: 8px; }
+p { margin: 0; max-width: 68ch; }
+a { color: var(--accent); }
+.mono, .num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.eyebrow { font-family: var(--f-mono); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.stack { display: flex; flex-direction: column; gap: 14px; }
+
+.hero { padding-block: 40px 28px; display: flex; flex-direction: column; gap: 18px; }
+.hero .lede { font-size: 1.12rem; }
+.members { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--muted); font-size: 0.95rem; }
+.bench { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.bench-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 16px; }
+#rideCanvas { width: 100%; height: 260px; display: block; border-radius: 4px; }
+#stripCanvas { width: 100%; height: 150px; display: block; }
+.controls { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-end; }
+.ctl { display: flex; flex-direction: column; gap: 4px; min-width: 180px; flex: 1 1 200px; }
+.ctl label, .ctl .lbl { font-size: 0.85rem; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.ctl label .num { color: var(--ink); }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; }
+button {
+  font: 500 0.88rem var(--f-body); color: var(--ink); background: transparent;
+  border: 1px solid var(--rule); border-radius: 4px; padding: 6px 12px; cursor: pointer;
+}
+button:hover { border-color: var(--accent); color: var(--accent); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+button.primary:hover { color: var(--panel); opacity: 0.9; }
+button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+/* passenger panel */
+.feel { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 760px) { .feel { grid-template-columns: 1fr; } }
+.gauge { display: flex; flex-direction: column; gap: 8px; }
+.gauge .big { font-family: var(--f-display); font-size: 3rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.gauge .big small { font-size: 1.1rem; color: var(--muted); font-family: var(--f-body); }
+.meter { position: relative; height: 14px; background: var(--grid); border-radius: 7px; overflow: hidden; }
+.meter .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 7px; }
+.meter .tick { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--ink); left: 40%; }
+.meter-scale { position: relative; height: 1.1rem; font-family: var(--f-mono); font-size: 0.72rem; color: var(--muted); }
+.meter-scale span { position: absolute; top: 0; }
+.meter-scale span:nth-child(2) { left: 40%; transform: translateX(-50%); }
+.meter-scale span:nth-child(3) { right: 0; }
+.feelnow { font-size: 0.92rem; min-height: 1.5em; }
+.verdict { display: flex; flex-direction: column; gap: 4px; padding-top: 6px; border-top: 1px solid var(--rule); }
+
+section.part { border-top: 2px solid var(--ink); padding-block: 26px 36px; display: flex; flex-direction: column; gap: 18px; }
+.part-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 16px; }
+.part-head .eyebrow b { color: var(--accent); font-weight: 500; }
+.credit { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--muted); }
+.credit .who { font-family: var(--f-mono); font-size: 0.82rem; color: var(--ink); border: 1px dashed var(--rule); border-radius: 3px; padding: 1px 8px; }
+.credit .who.filled { border-style: solid; }
+.sub { display: flex; flex-direction: column; gap: 14px; padding-top: 10px; }
+.sub + .sub { border-top: 1px solid var(--rule); padding-top: 22px; }
+
+.math { overflow-x: auto; max-width: 100%; }
+ul.clean, ol.clean { margin: 0; padding-left: 1.3em; max-width: 68ch; display: flex; flex-direction: column; gap: 6px; }
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.grid2 > * { min-width: 0; }
+@media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+figure { margin: 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+figcaption { font-size: 0.85rem; color: var(--muted); }
+.plot { width: 100%; height: 300px; }
+.plot.tall { height: 340px; }
+
+.readouts { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 0.92rem; }
+.readouts > div { display: flex; flex-direction: column; }
+.readouts .k { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-family: var(--f-mono); }
+.readouts .v { font-family: var(--f-mono); font-variant-numeric: tabular-nums; font-size: 1rem; }
+.pill { display: inline-block; font-family: var(--f-mono); font-size: 0.82rem; padding: 2px 10px; border-radius: 99px; border: 1px solid currentColor; width: fit-content; }
+.pill.under, .pill.floaty { color: var(--amber); }
+.pill.crit, .pill.comfy { color: var(--good); }
+.pill.over { color: var(--accent); }
+.pill.none, .pill.harsh, .pill.air { color: var(--warn); }
+
+table.params { border-collapse: collapse; font-size: 0.92rem; min-width: 460px; }
+table.params th, table.params td { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+table.params th { font-weight: 500; color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
+.tablewrap { overflow-x: auto; max-width: 100%; }
+
+.finding { border-left: 3px solid var(--accent); padding: 4px 0 4px 14px; }
+.diagram { max-width: 100%; overflow-x: auto; }
+.diagram svg { display: block; max-width: 100%; height: auto; }
+.note { font-size: 0.88rem; color: var(--muted); }
+details { font-size: 0.92rem; }
+details summary { cursor: pointer; color: var(--accent); }
+details > div { padding-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+footer { border-top: 1px solid var(--rule); padding-top: 18px; font-size: 0.85rem; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
+.plotfail { padding: 20px; color: var(--warn); font-size: 0.9rem; }
+.demo { border-top: 2px solid var(--ink); padding-block: 22px 30px; display: flex; flex-direction: column; gap: 14px; }
+.demo-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.demo-head h2 { font-size: clamp(1.5rem, 3.4vw, 2rem); }
+.tag { font-family: var(--f-mono); font-size: 0.85rem; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--panel); background: var(--accent); border-radius: 4px; padding: 3px 10px; }
+.demo-head .who { margin-left: auto; font-size: 0.88rem; color: var(--muted); }
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
+
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <div class="eyebrow">MA 226 Optional ODE Project · Fall 2026</div>
+  <h1>How Much Damping Should a Car Have?</h1>
+  <div class="members"><span id="memberList"></span></div>
+</header>
+
+<section class="demo" id="sec1">
+  <div class="demo-head"><span class="tag">Sec 1</span><h2>Ride simulator</h2><span class="who" data-credit="intro"></span></div>
+  <div class="bench">
+    <canvas id="rideCanvas" aria-label="Side view of a car driving over a road feature, with the driver inside"></canvas>
+    <div class="controls">
+      <div class="ctl">
+        <span class="lbl">Road</span>
+        <div class="btns" id="roadBtns">
+          <button data-road="hump" aria-pressed="true">Speed hump</button>
+          <button data-road="pothole" aria-pressed="false">Pothole</button>
+          <button data-road="step" aria-pressed="false">Step up</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <label for="rSpeed">Speed <span class="num" id="rSpeedVal"></span></label>
+        <input id="rSpeed" type="range" min="5" max="40" step="1" value="20">
+      </div>
+      <div class="ctl">
+        <label for="rZeta">Damping ratio ζ <span class="num" id="rZetaVal"></span></label>
+        <input id="rZeta" type="range" min="0" max="2.5" step="0.01" value="0.3">
+      </div>
+    </div>
+    <div class="controls">
+      <div class="btns">
+        <button data-rz="0.05">Worn-out shocks</button>
+        <button data-rz="0.3">Normal car</button>
+        <button data-rz="1">Critical</button>
+        <button data-rz="2">Way too stiff</button>
+      </div>
+      <div class="btns">
+        <button id="rPlay">Pause</button>
+        <button id="rSlow" aria-pressed="false">Slow motion</button>
+      </div>
+      <div class="ctl">
+        <label for="rTime">Time <span class="num" id="rTimeVal"></span></label>
+        <input id="rTime" type="range" min="0" max="10" step="0.01" value="0">
+      </div>
+    </div>
+    <div class="feel">
+      <div class="gauge">
+        <span class="eyebrow">Driver's weight right now</span>
+        <div class="big"><span id="wNow">100</span><small>% of normal</small></div>
+        <div class="meter" aria-hidden="true"><div class="fill" id="wFill"></div><div class="tick"></div></div>
+        <div class="meter-scale"><span>0%</span><span>100%</span><span>250%</span></div>
+        <div class="feelnow" id="wText"></div>
+        <div class="readouts">
+          <div><span class="k">Heaviest</span><span class="v" id="rMax"></span></div>
+          <div><span class="k">Lightest</span><span class="v" id="rMin"></span></div>
+          <div><span class="k">Wobbles after</span><span class="v" id="rWob"></span></div>
+          <div><span class="k">Settles in</span><span class="v" id="rStill"></span></div>
+        </div>
+        <div class="verdict"><span id="rVerdict"></span><span class="note" id="rVerdictText"></span></div>
+      </div>
+      <figure>
+        <canvas id="stripCanvas" aria-label="Chart of the driver's felt weight over the whole ride"></canvas>
+        <figcaption>Driver's felt weight over the ride (% of normal)</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="demo" id="sec3">
+  <div class="demo-head"><span class="tag">Sec 3</span><h2>Damping explorer</h2><span class="who" data-credit="analysis"></span></div>
+  <div class="bench">
+    <div class="controls">
+      <div class="ctl">
+        <label for="exZeta">Damping ratio ζ <span class="num" id="exZetaVal"></span></label>
+        <input id="exZeta" type="range" min="0" max="2.5" step="0.01" value="0.3">
+      </div>
+      <div class="ctl">
+        <label for="exY0">Starting height y(0) <span class="num" id="exY0Val"></span></label>
+        <input id="exY0" type="range" min="-10" max="10" step="0.5" value="8">
+      </div>
+      <div class="ctl">
+        <label for="exV0">Starting velocity v(0) <span class="num" id="exV0Val"></span></label>
+        <input id="exV0" type="range" min="-80" max="80" step="1" value="0">
+      </div>
+    </div>
+    <div class="btns">
+      <button data-ez="0">Undamped</button>
+      <button data-ez="0.3">Underdamped</button>
+      <button data-ez="1">Critical</button>
+      <button data-ez="2">Overdamped</button>
+    </div>
+    <div class="readouts">
+      <div><span class="k">Type</span><span id="exRegime"></span></div>
+      <div><span class="k">b</span><span class="v" id="exB"></span></div>
+      <div><span class="k">Eigenvalues</span><span class="v" id="exEig"></span></div>
+      <div><span class="k">Overshoot</span><span class="v" id="exOS"></span></div>
+      <div><span class="k">Settles (2%)</span><span class="v" id="exTs"></span></div>
+    </div>
+    <div class="grid2">
+      <figure><div class="plot" id="pY"></div><figcaption>y(t)</figcaption></figure>
+      <figure><div class="plot" id="pPhase"></div><figcaption>Phase plane (y, v)</figcaption></figure>
+      <figure><div class="plot" id="pEig"></div><figcaption>Eigenvalues</figcaption></figure>
+      <figure><div class="plot" id="pTD"></div><figcaption>Trace–determinant plane</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="demo" id="sec4-1">
+  <div class="demo-head"><span class="tag">Sec 4.1</span><h2>Settling time vs. damping</h2><span class="who" data-credit="settle"></span></div>
+  <div class="bench">
+    <div class="controls">
+      <div class="ctl">
+        <label for="tolSlider">Band size <span class="num" id="tolVal"></span></label>
+        <input id="tolSlider" type="range" min="1" max="10" step="0.5" value="2">
+      </div>
+    </div>
+    <div class="readouts">
+      <div><span class="k">Fastest ζ</span><span class="v" id="sBestZ"></span></div>
+      <div><span class="k">Its settling time</span><span class="v" id="sBestT"></span></div>
+      <div><span class="k">Critical (ζ = 1)</span><span class="v" id="sCritT"></span></div>
+      <div><span class="k">Faster by</span><span class="v" id="sPct"></span></div>
+    </div>
+    <figure><div class="plot" id="pSettle"></div></figure>
+  </div>
+</section>
+
+<section class="demo" id="sec4-2">
+  <div class="demo-head"><span class="tag">Sec 4.2</span><h2>Resonance on a wavy road</h2><span class="who" data-credit="resonance"></span></div>
+  <div class="bench">
+    <div class="controls">
+      <div class="ctl">
+        <label for="resZeta">Damping ratio ζ <span class="num" id="resZetaVal"></span></label>
+        <input id="resZeta" type="range" min="0.05" max="2" step="0.01" value="0.25">
+      </div>
+    </div>
+    <div class="readouts">
+      <div><span class="k">Peak ratio</span><span class="v" id="resPeak"></span></div>
+      <div><span class="k">At frequency</span><span class="v" id="resPeakF"></span></div>
+      <div><span class="k">Ratio at 3 Hz</span><span class="v" id="res3"></span></div>
+    </div>
+    <figure><div class="plot tall" id="pRes"></div></figure>
+  </div>
+</section>
+
+<section class="demo" id="sec4-3">
+  <div class="demo-head"><span class="tag">Sec 4.3</span><h2>Row of speed bumps</h2><span class="who" data-credit="bumps"></span></div>
+  <div class="bench">
+    <div class="controls">
+      <div class="ctl">
+        <label for="bSpeed">Car speed <span class="num" id="bSpeedVal"></span></label>
+        <input id="bSpeed" type="range" min="10" max="70" step="1" value="18">
+      </div>
+      <div class="ctl">
+        <label for="bGap">Bump spacing d <span class="num" id="bGapVal"></span></label>
+        <input id="bGap" type="range" min="4" max="15" step="0.5" value="10">
+      </div>
+      <div class="ctl">
+        <label for="bZeta">Damping ratio ζ <span class="num" id="bZetaVal"></span></label>
+        <input id="bZeta" type="range" min="0.05" max="1.5" step="0.01" value="0.15">
+      </div>
+    </div>
+    <div class="btns"><button class="primary" id="bResBtn">Drive at the worst speed</button></div>
+    <div class="readouts">
+      <div><span class="k">Bump frequency</span><span class="v" id="bF"></span></div>
+      <div><span class="k">f / f₀</span><span class="v" id="bR"></span></div>
+      <div><span class="k">Worst speed</span><span class="v" id="bVstar"></span></div>
+      <div><span class="k">Highest body point</span><span class="v" id="bPeak"></span></div>
+    </div>
+    <figure><div class="plot tall" id="pBump"></div></figure>
+  </div>
+</section>
+
+<section class="demo" id="sec4-4">
+  <div class="demo-head"><span class="tag">Sec 4.4</span><h2>Euler vs. RK4</h2><span class="who" data-credit="numerics"></span></div>
+  <div class="bench">
+    <div class="controls">
+      <div class="ctl">
+        <label for="nDt">Step size Δt <span class="num" id="nDtVal"></span></label>
+        <input id="nDt" type="range" min="0.005" max="0.35" step="0.005" value="0.05">
+      </div>
+      <div class="ctl">
+        <label for="nZeta">Damping ratio ζ <span class="num" id="nZetaVal"></span></label>
+        <input id="nZeta" type="range" min="0" max="1.5" step="0.01" value="0.3">
+      </div>
+    </div>
+    <div class="readouts">
+      <div><span class="k">Euler stable if Δt <</span><span class="v" id="nEL"></span></div>
+      <div><span class="k">RK4 stable if Δt <</span><span class="v" id="nRL"></span></div>
+      <div><span class="k">Max error, Euler</span><span class="v" id="nEE"></span></div>
+      <div><span class="k">Max error, RK4</span><span class="v" id="nRE"></span></div>
+    </div>
+    <div class="grid2">
+      <figure><div class="plot" id="pNum"></div><figcaption>Exact vs. Euler vs. RK4</figcaption></figure>
+      <figure><div class="plot" id="pErr"></div><figcaption>Max error vs. step size</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="demo" id="contributions">
+  <div class="demo-head"><h2>Contributions</h2></div>
+  <div class="tablewrap">
+    <table class="params">
+      <thead><tr><th>Member</th><th>Sections</th><th>Work</th></tr></thead>
+      <tbody>
+        <tr><td>Yuxuan Hong</td><td class="mono">Sec 1, Sec 5</td><td>Introduction and conclusion; built the website and the Sec 1 ride simulator</td></tr>
+        <tr><td>Yuzhu Dan</td><td class="mono">Sec 2</td><td>Mathematical model: quarter-car derivation, parameter choices, assumptions</td></tr>
+        <tr><td>Kris Zhao</td><td class="mono">Sec 3</td><td>Analysis: characteristic equation, the three damping cases, phase portraits, trace–determinant plane; Sec 3 damping explorer</td></tr>
+        <tr><td>Lingxiao He</td><td class="mono">Sec 4.1–4.4</td><td>Experiments: settling time, resonance on a wavy road, speed bumps, Euler vs. RK4; Sec 4 modules</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">Help from Claude</p>
+</section>
+
+</div>
+
+<script id="physics">
+// ---------- model and solvers ----------
+// car numbers from Section 2
+const P = { m: 300, k: 20000 };
+const W0 = Math.sqrt(P.k / P.m);          // natural angular frequency (rad/s)
+const F0 = W0 / (2 * Math.PI);            // natural frequency (Hz)
+const BC = 2 * Math.sqrt(P.m * P.k);      // critical damping b_c
+const G = 9.81, MPH = 0.44704;
+
+// exact solution on a flat road (the three cases from Section 3)
+// returns [y, v]
+function freeExact(z, t, y0, v0) {
+  const p = z * W0;
+  if (Math.abs(z - 1) < 1e-9) {            // critical
+    const c1 = y0, c2 = v0 + p * y0, e = Math.exp(-p * t);
+    return [e * (c1 + c2 * t), e * (c2 - p * (c1 + c2 * t))];
+  }
+  if (z < 1) {                              // underdamped
+    const mu = W0 * Math.sqrt(1 - z * z);
+    const c1 = y0, c2 = (v0 + p * y0) / mu;
+    const e = Math.exp(-p * t), c = Math.cos(mu * t), s = Math.sin(mu * t);
+    const u = c1 * c + c2 * s;
+    return [e * u, e * (-p * u + mu * (-c1 * s + c2 * c))];
+  }
+  const sq = W0 * Math.sqrt(z * z - 1), r1 = -p + sq, r2 = -p - sq;   // overdamped
+  const A = (v0 - r2 * y0) / (r1 - r2), B = y0 - A;
+  const e1 = Math.exp(r1 * t), e2 = Math.exp(r2 * t);
+  return [A * e1 + B * e2, A * r1 * e1 + B * r2 * e2];
+}
+
+function eigen(z) {
+  if (z < 1) { const im = W0 * Math.sqrt(1 - z * z); return [{ re: -z * W0, im: im }, { re: -z * W0, im: -im }]; }
+  const sq = W0 * Math.sqrt(z * z - 1);
+  return [{ re: -z * W0 + sq, im: 0 }, { re: -z * W0 - sq, im: 0 }];
+}
+
+function overshoot(z) { return z < 1 ? Math.exp(-Math.PI * z / Math.sqrt(1 - z * z)) : 0; }
+
+// last time |y| is outside the band (starting from y = 1, v = 0)
+function settleTime(z, tol, T) {
+  T = T || 10; const dt = 0.001; let last = 0;
+  for (let t = 0; t <= T; t += dt) { if (Math.abs(freeExact(z, t, 1, 0)[0]) > tol) last = t; }
+  return last >= T - dt ? Infinity : last;
+}
+
+// |Y/Z| for a wavy road (Section 4.2)
+function transmissibility(z, f) {
+  const r = f / F0, a = 2 * z * r;
+  return Math.sqrt(1 + a * a) / Math.sqrt((1 - r * r) ** 2 + a * a);
+}
+
+// one step of RK4 / Euler for a 2D system s = [y, v]
+function rk4Step(f, t, s, h) {
+  const k1 = f(t, s);
+  const k2 = f(t + h / 2, [s[0] + h / 2 * k1[0], s[1] + h / 2 * k1[1]]);
+  const k3 = f(t + h / 2, [s[0] + h / 2 * k2[0], s[1] + h / 2 * k2[1]]);
+  const k4 = f(t + h, [s[0] + h * k3[0], s[1] + h * k3[1]]);
+  return [s[0] + h / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]), s[1] + h / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1])];
+}
+function eulerStep(f, t, s, h) { const d = f(t, s); return [s[0] + h * d[0], s[1] + h * d[1]]; }
+
+// right-hand sides: flat road, and road z(t) with slope zd(t)
+function freeRHS(z) { const b = z * BC; return (t, s) => [s[1], -(P.k / P.m) * s[0] - (b / P.m) * s[1]]; }
+function roadRHS(z, zf, zdf) {
+  const b = z * BC;
+  return (t, s) => [s[1], -(b / P.m) * (s[1] - zdf(t)) - (P.k / P.m) * (s[0] - zf(t))];
+}
+
+function integrate(step, f, s0, h, T) {
+  const ts = [0], ys = [s0[0]], vs = [s0[1]]; let s = s0.slice(), t = 0;
+  const n = Math.round(T / h);
+  for (let i = 0; i < n; i++) { s = step(f, t, s, h); t = (i + 1) * h; ts.push(t); ys.push(s[0]); vs.push(s[1]); }
+  return { t: ts, y: ys, v: vs };
+}
+
+// how much one step multiplies the solution by, x = h * lambda (complex)
+function cmul(a, b) { return { re: a.re * b.re - a.im * b.im, im: a.re * b.im + a.im * b.re }; }
+function cabs(a) { return Math.hypot(a.re, a.im); }
+function ampEuler(x) { return cabs({ re: 1 + x.re, im: x.im }); }
+function ampRK4(x) {
+  const x2 = cmul(x, x), x3 = cmul(x2, x), x4 = cmul(x3, x);
+  return cabs({ re: 1 + x.re + x2.re / 2 + x3.re / 6 + x4.re / 24, im: x.im + x2.im / 2 + x3.im / 6 + x4.im / 24 });
+}
+// biggest stable step size (0 = never stable)
+function stableLimit(z, amp) {
+  const lams = eigen(z); let hmax = 0;
+  for (let h = 0.0001; h <= 1.5; h += 0.0001) {
+    const ok = lams.every(l => amp({ re: h * l.re, im: h * l.im }) <= 1 + 1e-12);
+    if (ok) hmax = h; else break;
+  }
+  return hmax;
+}
+
+// row of n smooth bumps, height hb, spacing d, speed v (Section 4.3)
+function bumpRoad(v, d, hb, n) {
+  const w = 2 * Math.PI * v / d, Tb = n * d / v;
+  return {
+    Tb: Tb,
+    z: t => (t > 0 && t < Tb) ? hb / 2 * (1 - Math.cos(w * t)) : 0,
+    zd: t => (t > 0 && t < Tb) ? hb / 2 * w * Math.sin(w * t) : 0
+  };
+}
+
+// ---------- ride simulator ----------
+// road shapes: f(s) = height, df(s) = slope, s = metres from the start of the feature
+const ROADS = {
+  hump: {           // 8 cm tall, 3.5 m long (normal street speed hump)
+    label: "Speed hump", len: 3.5,
+    f: s => (s > 0 && s < 3.5) ? 0.04 * (1 - Math.cos(2 * Math.PI * s / 3.5)) : 0,
+    df: s => (s > 0 && s < 3.5) ? 0.04 * (2 * Math.PI / 3.5) * Math.sin(2 * Math.PI * s / 3.5) : 0
+  },
+  pothole: {        // 5 cm deep, 1 m long
+    label: "Pothole", len: 1.0,
+    f: s => (s > 0 && s < 1) ? -0.025 * (1 - Math.cos(2 * Math.PI * s)) : 0,
+    df: s => (s > 0 && s < 1) ? -0.025 * 2 * Math.PI * Math.sin(2 * Math.PI * s) : 0
+  },
+  step: {           // road goes up 4 cm over 0.5 m (like a bridge joint)
+    label: "Step up", len: 0.5,
+    f: s => s <= 0 ? 0 : (s >= 0.5 ? 0.04 : 0.02 * (1 - Math.cos(Math.PI * s / 0.5))),
+    df: s => (s > 0 && s < 0.5) ? 0.02 * (Math.PI / 0.5) * Math.sin(Math.PI * s / 0.5) : 0
+  }
+};
+const CAR = { L: 2.7, seat: 1.1, X0: 6 };   // wheelbase, driver behind front axle, start 6 m before the feature
+
+function rideSim(zeta, mph, road) {
+  const v = Math.max(mph, 1) * MPH, dt = 0.002, L = CAR.L, w = CAR.seat / L;
+  const zf = t => road.f(v * t - CAR.X0), zd = t => v * road.df(v * t - CAR.X0);
+  const tEnd = (CAR.X0 + road.len + L) / v, T = tEnd + 3.5;   // rear wheel past the feature, plus 3.5 s
+  const f = roadRHS(zeta, zf, zd), n = Math.round(T / dt);
+  const t = [0], yf = [0], af = [0];
+  let s = [0, 0];
+  for (let i = 0; i < n; i++) {
+    s = rk4Step(f, i * dt, s, dt);
+    t.push((i + 1) * dt); yf.push(s[0]); af.push(f((i + 1) * dt, s)[1]);   // y'' from the ODE
+  }
+  // rear corner = front corner shifted by L/v; driver = weighted average
+  const sh = Math.round(L / v / dt), yr = [], ys = [], wt = [];
+  for (let i = 0; i <= n; i++) {
+    const r = i >= sh ? yf[i - sh] : 0, ar = i >= sh ? af[i - sh] : 0;
+    yr.push(r); ys.push(yf[i] * (1 - w) + r * w); wt.push(1 + (af[i] * (1 - w) + ar * w) / G);
+  }
+  const final = road.f(1e6);
+  const i0 = Math.round(tEnd / dt);
+  let wob = 0, lastBig = i0;
+  for (let i = i0 + 1; i < n; i++) {
+    const a = ys[i] - ys[i - 1], b = ys[i + 1] - ys[i];
+    if (a * b < 0 && Math.abs(ys[i] - final) > 0.005) wob++;   // turning point bigger than 5 mm
+  }
+  for (let i = n; i >= i0; i--) { if (Math.abs(ys[i] - final) > 0.003) { lastBig = i; break; } }
+  const still = lastBig >= n - 1 ? Infinity : Math.max(0, (lastBig - i0) * dt);
+  let maxW = -Infinity, minW = Infinity;
+  for (const x of wt) { if (x > maxW) maxW = x; if (x < minW) minW = x; }
+  return { t, yf, yr, ys, wt, dt, T, tEnd, v, road, maxW, minW, wobbles: wob, still };
+}
+
+// our rules for describing the ride (ref = same road and speed with zeta = 0.3)
+function rideVerdict(r, ref) {
+  if (r.minW < 0) return ["air", "Off the seat", "For a moment the seat would have to pull you down. Without a seat belt you would lift off."];
+  if (r.wobbles >= 3) return ["floaty", "Floaty", "The car keeps bobbing after the bump, like a boat. It feels soft but takes a long time to calm down."];
+  if (r.maxW - r.minW > 1.25 * (ref.maxW - ref.minW)) return ["harsh", "Harsh", "The damper is so stiff that the bump goes almost straight into your seat."];
+  return ["comfy", "Comfortable", "One push into the seat, then the car settles quickly."];
+}
+</script>
+
+<script>
+// ---------- group members (edit names here) ----------
+const CONTRIBUTORS = {
+  intro:      "Yuxuan Hong",
+  model:      "Yuzhu Dan",
+  analysis:   "Kris Zhao",
+  settle:     "Lingxiao He",
+  resonance:  "Lingxiao He",
+  bumps:      "Lingxiao He",
+  numerics:   "Lingxiao He",
+  conclusion: "Yuxuan Hong",
+  web:        "Yuxuan Hong"   // website, ride simulator and code
+};
+const MEMBERS = ["Yuxuan Hong", "Yuzhu Dan", "Kris Zhao", "Lingxiao He"];
+
+document.querySelectorAll("[data-credit]").forEach(el => {
+  const n = CONTRIBUTORS[el.dataset.credit] || "Name";
+  el.textContent = "Contributed by " + n; if (n !== "Name") el.classList.add("filled");
+});
+document.getElementById("memberList").textContent = MEMBERS.join(" · ");
+
+// ---------- small helpers ----------
+const $ = id => document.getElementById(id);
+const fmt = (x, d) => (x === Infinity ? "∞" : Number(x).toFixed(d));
+const fmtInt = x => Math.round(x).toLocaleString("en-US");
+function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function colors() { return { ink: css("--ink"), muted: css("--muted"), rule: css("--rule"), grid: css("--grid"), accent: css("--accent"), accentSoft: css("--accent-soft"), amber: css("--amber"), good: css("--good"), warn: css("--warn"), panel: css("--panel"), bg: css("--bg") }; }
+const HAS_PLOTLY = typeof window.Plotly !== "undefined";
+const CFG = { displayModeBar: false, responsive: true };
+function axis(title, extra) {
+  const c = colors();
+  return Object.assign({ title: { text: title, font: { size: 12, color: c.muted } }, gridcolor: c.grid, zerolinecolor: c.rule, linecolor: c.rule, tickfont: { family: "IBM Plex Mono, monospace", size: 11, color: c.muted } }, extra || {});
+}
+function layout(xt, yt, xe, ye, more) {
+  const c = colors();
+  return Object.assign({
+    paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
+    font: { family: "IBM Plex Sans, system-ui, sans-serif", size: 12, color: c.ink },
+    margin: { l: 56, r: 14, t: 14, b: 48 }, xaxis: axis(xt, xe), yaxis: axis(yt, ye),
+    showlegend: true, legend: { orientation: "h", x: 0, y: 1.12, font: { size: 11 } }, hovermode: "closest"
+  }, more || {});
+}
+function draw(id, data, lay) {
+  if (!HAS_PLOTLY) { $(id).innerHTML = '<div class="plotfail">The chart library did not load. Check your connection and reload the page.</div>'; return; }
+  Plotly.react(id, data, lay, CFG);
+}
+function linspace(a, b, n) { const out = []; for (let i = 0; i < n; i++) out.push(a + (b - a) * i / (n - 1)); return out; }
+function fitCanvas(cv) {
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx: ctx, W: r.width, H: r.height };
+}
+
+
+// ---------- ride simulator ----------
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const ride = { road: "hump", sim: null, ref: null, playing: !reduceMotion, slow: false, t: 0, last: null };
+const rideCv = $("rideCanvas"), stripCv = $("stripCanvas");
+
+function rideRun() {
+  const z = +$("rZeta").value, mph = +$("rSpeed").value;
+  $("rZetaVal").textContent = fmt(z, 2) + "  (b = " + fmtInt(z * BC) + ")";
+  $("rSpeedVal").textContent = mph + " mph";
+  ride.sim = rideSim(z, mph, ROADS[ride.road]);
+  ride.ref = rideSim(0.3, mph, ROADS[ride.road]);
+  const r = ride.sim;
+  $("rMax").textContent = fmt(r.maxW * 100, 0) + "%";
+  $("rMin").textContent = fmt(r.minW * 100, 0) + "%";
+  $("rWob").textContent = r.wobbles;
+  $("rStill").textContent = r.still === Infinity ? "> 3.5 s" : fmt(r.still, 2) + " s";
+  const v = rideVerdict(r, ride.ref);
+  $("rVerdict").innerHTML = '<span class="pill ' + v[0] + '">' + v[1] + "</span>";
+  $("rVerdictText").textContent = v[2];
+  $("rTime").max = fmt(r.T, 2);
+  if (ride.t > r.T) ride.t = 0;
+  drawRide();
+}
+
+function idxAt(t) { const r = ride.sim; return Math.min(r.t.length - 1, Math.max(0, Math.round(t / r.dt))); }
+
+function drawCarScene(i) {
+  const g = fitCanvas(rideCv), ctx = g.ctx, W = g.W, H = g.H, c = colors(), r = ride.sim;
+  const S = Math.min(80, W / 7);        // pixels per metre
+  const E = 3;                          // vertical exaggeration
+  const R = 0.32;                       // wheel radius (m)
+  const groundY = H - 36;
+  const xF = r.v * r.t[i], xMid = xF - CAR.L / 2;
+  const sx = x => W / 2 + (x - xMid) * S;
+  const roadZ = x => r.road.f(x - CAR.X0);
+  ctx.clearRect(0, 0, W, H);
+
+  // roadside posts (every 5 m) so you can see the car moving
+  ctx.strokeStyle = c.rule; ctx.lineWidth = 3;
+  const xmin = xMid - W / 2 / S - 1, xmax = xMid + W / 2 / S + 1;
+  for (let k = Math.floor(xmin / 5); k <= Math.ceil(xmax / 5); k++) {
+    const px = sx(5 * k); ctx.beginPath(); ctx.moveTo(px, groundY); ctx.lineTo(px, groundY - 0.9 * S); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px - 0.12 * S, groundY - 0.9 * S); ctx.lineTo(px + 0.12 * S, groundY - 0.9 * S); ctx.stroke();
+  }
+  // ground and road
+  ctx.beginPath(); ctx.moveTo(0, H);
+  for (let px = 0; px <= W + 2; px += 2) { const x = xMid + (px - W / 2) / S; ctx.lineTo(px, groundY - roadZ(x) * E * S); }
+  ctx.lineTo(W, H); ctx.closePath(); ctx.fillStyle = c.grid; ctx.fill();
+  ctx.beginPath();
+  for (let px = 0; px <= W + 2; px += 2) { const x = xMid + (px - W / 2) / S, y = groundY - roadZ(x) * E * S; px === 0 ? ctx.moveTo(px, y) : ctx.lineTo(px, y); }
+  ctx.strokeStyle = c.muted; ctx.lineWidth = 3; ctx.stroke();
+
+  // body position: front and rear corners come from the model, the car tips between them
+  const pF = { x: sx(xF), y: groundY - (R + r.yf[i] * E) * S };
+  const pR = { x: sx(xF - CAR.L), y: groundY - (R + r.yr[i] * E) * S };
+  const toBody = () => {
+    ctx.translate((pF.x + pR.x) / 2, (pF.y + pR.y) / 2);
+    ctx.rotate(Math.atan2(pF.y - pR.y, pF.x - pR.x));
+    ctx.scale(S, -S);                    // now in metres, y up, origin between the axles
+  };
+  const A = 0.44, sA = Math.asin(0.05 / A);
+
+  // dark wheel wells
+  ctx.save(); toBody(); ctx.fillStyle = c.ink; ctx.globalAlpha = 0.55;
+  [1.35, -1.35].forEach(ax => { ctx.beginPath(); ctx.arc(ax, 0, A, -sA, Math.PI + sA, false); ctx.closePath(); ctx.fill(); });
+  ctx.restore();
+
+  // wheels (drawn before the body so the body covers them when the suspension squeezes)
+  function wheel(xw) {
+    const px = sx(xw), py = groundY - (roadZ(xw) * E + R) * S, rr = R * S, ang = xw / R;
+    ctx.fillStyle = c.ink; ctx.beginPath(); ctx.arc(px, py, rr, 0, 2 * Math.PI); ctx.fill();
+    ctx.fillStyle = c.muted; ctx.beginPath(); ctx.arc(px, py, rr * 0.6, 0, 2 * Math.PI); ctx.fill();
+    ctx.strokeStyle = c.ink; ctx.lineWidth = Math.max(1.5, rr * 0.08);
+    for (let k = 0; k < 5; k++) {
+      const a = ang + k * 2 * Math.PI / 5;
+      ctx.beginPath(); ctx.moveTo(px + Math.cos(a) * rr * 0.15, py + Math.sin(a) * rr * 0.15); ctx.lineTo(px + Math.cos(a) * rr * 0.58, py + Math.sin(a) * rr * 0.58); ctx.stroke();
+    }
+  }
+  wheel(xF); wheel(xF - CAR.L);
+
+  ctx.save(); toBody();
+  const bodyPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(-2.30, -0.05);
+    ctx.lineTo(-2.33, 0.35);
+    ctx.quadraticCurveTo(-2.32, 0.56, -2.05, 0.60);
+    ctx.lineTo(-1.80, 0.62);
+    ctx.lineTo(-1.15, 1.05);
+    ctx.quadraticCurveTo(-1.0, 1.12, -0.7, 1.13);
+    ctx.lineTo(0.30, 1.12);
+    ctx.quadraticCurveTo(0.45, 1.11, 0.55, 1.03);
+    ctx.lineTo(1.05, 0.66);
+    ctx.lineTo(2.05, 0.55);
+    ctx.quadraticCurveTo(2.35, 0.50, 2.38, 0.25);
+    ctx.lineTo(2.32, -0.05);
+    ctx.lineTo(1.35 + A * Math.cos(sA), -0.05);
+    ctx.arc(1.35, 0, A, -sA, Math.PI + sA, false);
+    ctx.lineTo(-1.35 + A * Math.cos(sA), -0.05);
+    ctx.arc(-1.35, 0, A, -sA, Math.PI + sA, false);
+    ctx.closePath();
+  };
+  const winPath = () => {
+    ctx.beginPath(); ctx.moveTo(-1.02, 0.66); ctx.lineTo(-0.66, 1.03); ctx.lineTo(0.30, 1.04); ctx.lineTo(0.92, 0.66); ctx.closePath();
+  };
+  bodyPath(); ctx.fillStyle = c.accent; ctx.fill(); ctx.strokeStyle = c.ink; ctx.lineWidth = 0.02; ctx.stroke();
+  // windows with the driver inside
+  winPath(); ctx.fillStyle = c.panel; ctx.fill();
+  ctx.save(); winPath(); ctx.clip();
+  ctx.fillStyle = c.muted;
+  ctx.fillRect(-0.05, 0.62, 0.10, 0.40);                                     // headrest / seat back
+  ctx.beginPath(); ctx.moveTo(0.06, 0.62); ctx.lineTo(0.10, 0.80); ctx.quadraticCurveTo(0.20, 0.84, 0.30, 0.79); ctx.lineTo(0.36, 0.62); ctx.closePath(); ctx.fill();   // shoulders
+  ctx.beginPath(); ctx.arc(0.20, 0.90, 0.10, 0, 2 * Math.PI); ctx.fill();   // head
+  ctx.strokeStyle = c.ink; ctx.lineWidth = 0.035; ctx.beginPath(); ctx.moveTo(0.56, 0.66); ctx.lineTo(0.63, 0.82); ctx.stroke();   // steering wheel
+  ctx.restore();
+  winPath(); ctx.strokeStyle = c.ink; ctx.lineWidth = 0.02; ctx.stroke();
+  ctx.fillStyle = c.accent; ctx.fillRect(-0.24, 0.64, 0.08, 0.42);          // pillar between windows
+  ctx.strokeStyle = c.ink; ctx.lineWidth = 0.012;
+  ctx.beginPath(); ctx.moveTo(-0.20, 0.62); ctx.lineTo(-0.20, 0.02); ctx.moveTo(0.95, 0.62); ctx.lineTo(0.93, 0.05); ctx.stroke();   // door lines
+  ctx.fillStyle = c.ink; ctx.fillRect(0.55, 0.50, 0.16, 0.03); ctx.fillRect(-0.62, 0.50, 0.16, 0.03);   // door handles
+  ctx.fillStyle = c.amber; ctx.beginPath(); ctx.ellipse(2.24, 0.40, 0.10, 0.05, 0, 0, 2 * Math.PI); ctx.fill();   // headlight
+  ctx.fillRect(-2.33, 0.40, 0.07, 0.12);                                     // tail light
+  ctx.restore();
+
+  // label
+  ctx.fillStyle = c.muted; ctx.font = "12px IBM Plex Mono, monospace"; ctx.textAlign = "left";
+  ctx.fillText(r.road.label + " · " + $("rSpeed").value + " mph · ζ = " + fmt(+$("rZeta").value, 2) + " · t = " + fmt(r.t[i], 2) + " s", 10, 18);
+}
+
+function drawStrip(i) {
+  const g = fitCanvas(stripCv), ctx = g.ctx, W = g.W, H = g.H, c = colors(), r = ride.sim;
+  const L = 44, Rr = 8, T = 10, B = 24, pw = W - L - Rr, ph = H - T - B;
+  const lo = Math.min(-0.1, Math.floor(r.minW * 10) / 10 - 0.1), hi = Math.max(1.6, Math.ceil(r.maxW * 10) / 10 + 0.1);
+  const X = t => L + t / r.T * pw, Y = w => T + (hi - w) / (hi - lo) * ph;
+  ctx.clearRect(0, 0, W, H);
+  ctx.font = "11px IBM Plex Mono, monospace"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+  const step = hi - lo > 3 ? 1 : 0.5;
+  for (let w = Math.ceil(lo / step) * step; w <= hi; w += step) {
+    ctx.strokeStyle = Math.abs(w - 1) < 1e-9 || Math.abs(w) < 1e-9 ? c.muted : c.grid; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(L, Y(w)); ctx.lineTo(L + pw, Y(w)); ctx.stroke();
+    ctx.fillStyle = c.muted; ctx.fillText(Math.round(w * 100) + "%", L - 6, Y(w));
+  }
+  ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+  for (let s = 0; s <= r.T; s += r.T > 12 ? 2 : 1) ctx.fillText(s + " s", X(s), H - 6);
+  // whole ride (faint) and the part already driven (bold)
+  const n = r.t.length, every = Math.max(1, Math.floor(n / 800));
+  ctx.strokeStyle = c.rule; ctx.lineWidth = 1.5; ctx.beginPath();
+  for (let k = 0; k < n; k += every) { k === 0 ? ctx.moveTo(X(r.t[k]), Y(r.wt[k])) : ctx.lineTo(X(r.t[k]), Y(r.wt[k])); }
+  ctx.stroke();
+  ctx.strokeStyle = c.accent; ctx.lineWidth = 2.2; ctx.beginPath();
+  for (let k = 0; k <= i; k += every) { k === 0 ? ctx.moveTo(X(r.t[k]), Y(r.wt[k])) : ctx.lineTo(X(r.t[k]), Y(r.wt[k])); }
+  ctx.lineTo(X(r.t[i]), Y(r.wt[i])); ctx.stroke();
+  ctx.fillStyle = r.wt[i] < 0 ? c.warn : c.accent; ctx.beginPath(); ctx.arc(X(r.t[i]), Y(r.wt[i]), 4.5, 0, 2 * Math.PI); ctx.fill();
+}
+
+function drawGauge(i) {
+  const w = ride.sim.wt[i], pct = Math.round(w * 100);
+  $("wNow").textContent = pct;
+  const fill = $("wFill");
+  fill.style.width = Math.max(0, Math.min(100, w / 2.5 * 100)) + "%";
+  fill.style.background = (w < 0 || w > 2) ? "var(--warn)" : "var(--accent)";
+  let txt;
+  if (w < 0) txt = "You are lifting off the seat.";
+  else if (w < 0.85) txt = "You feel lighter, like the top of a hill on a roller coaster.";
+  else if (w <= 1.15) txt = "Feels normal.";
+  else if (w <= 1.6) txt = "You are pushed into the seat.";
+  else txt = "Big jolt. You are slammed into the seat.";
+  $("wText").textContent = txt;
+}
+
+function drawRide() {
+  if (!ride.sim) return;
+  const i = idxAt(ride.t);
+  drawCarScene(i); drawStrip(i); drawGauge(i);
+  $("rTime").value = Math.min(ride.t, ride.sim.T);
+  $("rTimeVal").textContent = fmt(Math.min(ride.t, ride.sim.T), 2) + " s";
+}
+
+function rideLoop(now) {
+  if (!ride.playing) { ride.last = null; return; }
+  if (ride.last !== null) {
+    ride.t += (now - ride.last) / 1000 * (ride.slow ? 0.25 : 1);
+    if (ride.t > ride.sim.T + 0.8) ride.t = 0;        // short pause, then drive again
+  }
+  ride.last = now;
+  drawRide();
+  requestAnimationFrame(rideLoop);
+}
+function setPlaying(p) {
+  ride.playing = p; $("rPlay").textContent = p ? "Pause" : "Play";
+  if (p) { ride.last = null; requestAnimationFrame(rideLoop); }
+}
+
+$("rSpeed").addEventListener("input", rideRun);
+$("rZeta").addEventListener("input", rideRun);
+document.querySelectorAll("[data-rz]").forEach(bt => bt.addEventListener("click", () => { $("rZeta").value = bt.dataset.rz; ride.t = 0; rideRun(); }));
+document.querySelectorAll("[data-road]").forEach(bt => bt.addEventListener("click", () => {
+  ride.road = bt.dataset.road; ride.t = 0;
+  document.querySelectorAll("[data-road]").forEach(o => o.setAttribute("aria-pressed", o === bt ? "true" : "false"));
+  rideRun();
+}));
+$("rPlay").addEventListener("click", () => setPlaying(!ride.playing));
+$("rSlow").addEventListener("click", () => { ride.slow = !ride.slow; $("rSlow").setAttribute("aria-pressed", ride.slow ? "true" : "false"); });
+$("rTime").addEventListener("input", e => { setPlaying(false); ride.t = +e.target.value; drawRide(); });
+
+// ---------- Section 3: explorer ----------
+function renderExplorer() {
+  const c = colors();
+  const z = +$("exZeta").value, y0 = +$("exY0").value, v0 = +$("exV0").value;
+  $("exZetaVal").textContent = fmt(z, 2); $("exY0Val").textContent = fmt(y0, 1) + " cm"; $("exV0Val").textContent = v0 + " cm/s";
+  const b = z * BC;
+  let regime, cls;
+  if (z === 0) { regime = "Undamped, center"; cls = "none"; }
+  else if (Math.abs(z - 1) < 1e-9) { regime = "Critical, degenerate sink"; cls = "crit"; }
+  else if (z < 1) { regime = "Underdamped, spiral sink"; cls = "under"; }
+  else { regime = "Overdamped, sink"; cls = "over"; }
+  $("exRegime").innerHTML = '<span class="pill ' + cls + '">' + regime + "</span>";
+  $("exB").textContent = fmtInt(b) + " N·s/m";
+  const ev = eigen(z);
+  $("exEig").textContent = ev[0].im !== 0 ? fmt(ev[0].re, 2) + " ± " + fmt(Math.abs(ev[0].im), 2) + "i" : fmt(ev[0].re, 2) + ", " + fmt(ev[1].re, 2);
+  $("exOS").textContent = z === 0 ? "100%" : fmt(overshoot(z) * 100, 1) + "%";
+  $("exTs").textContent = z === 0 ? "never" : fmt(settleTime(z, 0.02, 10), 2) + " s";
+
+  const ts = linspace(0, 3, 400), Y = [];
+  ts.forEach(t => Y.push(freeExact(z, t, y0, v0)[0]));
+  draw("pY", [{ x: ts, y: Y, mode: "lines", line: { color: c.accent, width: 2.5 }, name: "y(t)" }],
+    layout("t (s)", "y (cm)", {}, { range: [-16, 16] }, { showlegend: false }));
+
+  // direction field: short line segments, all the same length on screen
+  const XR = 16, VR = 130, fx = [], fy = [];
+  for (let i = 0; i <= 12; i++) for (let j = 0; j <= 10; j++) {
+    const yy = -XR + 2 * XR * i / 12, vv = -VR + 2 * VR * j / 10;
+    const dy = vv, dv = -(P.k / P.m) * yy - (b / P.m) * vv;
+    const nx = dy / (2 * XR), ny = dv / (2 * VR), L = Math.hypot(nx, ny) || 1, s = 0.03;
+    fx.push(yy, yy + nx / L * s * 2 * XR, null); fy.push(vv, vv + ny / L * s * 2 * VR, null);
+  }
+  const ts2 = linspace(0, 8, 900), PY = [], PV = [];
+  ts2.forEach(t => { const s = freeExact(z, t, y0, v0); PY.push(s[0]); PV.push(s[1]); });
+  draw("pPhase", [
+    { x: fx, y: fy, mode: "lines", line: { color: c.muted, width: 1 }, hoverinfo: "skip", name: "direction field", opacity: 0.55 },
+    { x: PY, y: PV, mode: "lines", line: { color: c.accent, width: 2.5 }, name: "solution" },
+    { x: [y0], y: [v0], mode: "markers", marker: { color: c.amber, size: 9 }, name: "start" }
+  ], layout("y (cm)", "v (cm/s)", { range: [-XR, XR] }, { range: [-VR, VR] }));
+
+  const th = linspace(Math.PI / 2, 3 * Math.PI / 2, 120);
+  const locus = { x: th.map(a => W0 * Math.cos(a)).concat([null, -W0, -41]), y: th.map(a => W0 * Math.sin(a)).concat([null, 0, 0]) };
+  draw("pEig", [
+    { x: locus.x, y: locus.y, mode: "lines", line: { color: c.muted, dash: "dash", width: 1.2 }, hoverinfo: "skip", name: "path as ζ grows" },
+    { x: ev.map(e => e.re), y: ev.map(e => e.im), mode: "markers", marker: { color: c.accent, size: 11, line: { color: c.panel, width: 1.5 } }, name: "eigenvalues" }
+  ], layout("Re λ", "Im λ", { range: [-42, 4] }, { range: [-10, 10] }));
+
+  const Tg = linspace(-42, 12, 200), D = P.k / P.m, T = -b / P.m;
+  draw("pTD", [
+    { x: Tg, y: Tg.map(t => t * t / 4), mode: "lines", line: { color: c.muted, width: 1.5 }, name: "T² = 4D", hoverinfo: "skip" },
+    { x: [-42, 0], y: [D, D], mode: "lines", line: { color: c.muted, dash: "dot", width: 1 }, name: "D = k/m", hoverinfo: "skip" },
+    { x: [T], y: [D], mode: "markers", marker: { color: c.accent, size: 12, line: { color: c.panel, width: 1.5 } }, name: "our car" }
+  ], layout("Trace T = −b/m", "Det D = k/m", { range: [-42, 12] }, { range: [0, 140] }, {
+    annotations: [
+      { x: -8, y: 120, text: "spiral sink", showarrow: false, font: { color: c.muted, size: 11 } },
+      { x: -32, y: 40, text: "sink", showarrow: false, font: { color: c.muted, size: 11 } },
+      { x: 6, y: 120, text: "spiral source", showarrow: false, font: { color: c.muted, size: 11 } }
+    ]
+  }));
+}
+["exZeta", "exY0", "exV0"].forEach(id => $(id).addEventListener("input", renderExplorer));
+document.querySelectorAll("[data-ez]").forEach(bt => bt.addEventListener("click", () => { $("exZeta").value = bt.dataset.ez; renderExplorer(); }));
+
+// ---------- 4.1 settling time ----------
+const SET_Z = linspace(0.2, 2.5, 231);
+const settleCache = {};
+function renderSettle() {
+  const c = colors();
+  const tol = +$("tolSlider").value / 100;
+  $("tolVal").textContent = fmt(tol * 100, 1) + "%";
+  const key = tol.toFixed(3);
+  if (!settleCache[key]) settleCache[key] = SET_Z.map(z => settleTime(z, tol, 10));
+  const Ts = settleCache[key];
+  let iBest = 0; Ts.forEach((v, i) => { if (v < Ts[iBest]) iBest = i; });
+  const zBest = SET_Z[iBest], tBest = Ts[iBest], tCrit = settleTime(1, tol, 10);
+  draw("pSettle", [
+    { x: SET_Z, y: Ts, mode: "lines", line: { color: c.accent, width: 2.2, shape: "hv" }, name: "settling time" },
+    { x: [1], y: [tCrit], mode: "markers", marker: { color: c.good, size: 11 }, name: "critical (ζ = 1)" },
+    { x: [zBest], y: [tBest], mode: "markers", marker: { color: c.amber, size: 11, symbol: "diamond" }, name: "fastest" }
+  ], layout("damping ratio ζ", "settling time (s)", { range: [0.2, 2.5] }, { range: [0, 2.6] }));
+  const pct = Math.round((1 - tBest / tCrit) * 100);
+  $("sBestZ").textContent = fmt(zBest, 2);
+  $("sBestT").textContent = fmt(tBest, 2) + " s";
+  $("sCritT").textContent = fmt(tCrit, 2) + " s";
+  $("sPct").textContent = pct + "%";
+}
+$("tolSlider").addEventListener("input", renderSettle);
+
+// ---------- 4.2 resonance ----------
+function renderRes() {
+  const c = colors();
+  const z = +$("resZeta").value; $("resZetaVal").textContent = fmt(z, 2);
+  const fs = linspace(0.01, 4, 500);
+  const refZ = [0.1, 0.3, 0.7, 1.0];
+  const refs = refZ.map(zr => ({ x: fs, y: fs.map(f => transmissibility(zr, f)), mode: "lines", line: { color: c.muted, width: 1 }, name: "ζ = " + zr, showlegend: false, hovertemplate: "ζ = " + zr + "<br>%{x:.2f} Hz: %{y:.2f}<extra></extra>" }));
+  const Y = fs.map(f => transmissibility(z, f));
+  let ib = 0; Y.forEach((v, i) => { if (v > Y[ib]) ib = i; });
+  $("resPeak").textContent = fmt(Y[ib], 2) + " ×"; $("resPeakF").textContent = fmt(fs[ib], 2) + " Hz"; $("res3").textContent = fmt(transmissibility(z, 3), 2) + " ×";
+  const labels = refZ.map(zr => ({ x: 3.85, y: transmissibility(zr, 3.85), text: "ζ=" + zr, showarrow: false, xanchor: "right", yshift: 8, font: { size: 10, color: c.muted } }));
+  draw("pRes", refs.concat([
+    { x: fs, y: Y, mode: "lines", line: { color: c.accent, width: 3 }, name: "ζ = " + fmt(z, 2) },
+    { x: [F0, F0], y: [0, 6], mode: "lines", line: { color: c.amber, dash: "dot", width: 1.2 }, name: "f₀ = " + fmt(F0, 2) + " Hz", hoverinfo: "skip" },
+    { x: [Math.SQRT2 * F0, Math.SQRT2 * F0], y: [0, 6], mode: "lines", line: { color: c.good, dash: "dot", width: 1.2 }, name: "√2·f₀", hoverinfo: "skip" }
+  ]), layout("road frequency f (Hz)", "|Y / Z|", { range: [0, 4] }, { range: [0, 6] }, { annotations: labels }));
+}
+$("resZeta").addEventListener("input", renderRes);
+
+// ---------- 4.3 speed bumps ----------
+function renderBumps() {
+  const c = colors();
+  const mph = +$("bSpeed").value, d = +$("bGap").value, z = +$("bZeta").value;
+  $("bSpeedVal").textContent = mph + " mph"; $("bGapVal").textContent = fmt(d, 1) + " m"; $("bZetaVal").textContent = fmt(z, 2);
+  const v = mph * MPH, hb = 0.05, road = bumpRoad(v, d, hb, 8);
+  const T = road.Tb + 3, h = 0.002;
+  const sol = integrate(rk4Step, roadRHS(z, road.z, road.zd), [0, 0], h, T);
+  const every = Math.max(1, Math.round(sol.t.length / 1500));
+  const tt = [], yy = [], zz = [];
+  for (let i = 0; i < sol.t.length; i += every) { tt.push(sol.t[i]); yy.push(sol.y[i] * 100); zz.push(road.z(sol.t[i]) * 100); }
+  const peak = Math.max.apply(null, sol.y) * 100;
+  const f = v / d, vstar = F0 * d / MPH;
+  $("bF").textContent = fmt(f, 2) + " Hz"; $("bR").textContent = fmt(f / F0, 2);
+  $("bVstar").textContent = fmt(vstar, 1) + " mph"; $("bPeak").textContent = fmt(peak, 1) + " cm";
+  draw("pBump", [
+    { x: tt, y: zz, mode: "lines", line: { color: c.amber, width: 1.5 }, name: "road z(t)" },
+    { x: tt, y: yy, mode: "lines", line: { color: c.accent, width: 2.4 }, name: "body y(t)" }
+  ], layout("t (s)", "height (cm)", {}, {}));
+}
+["bSpeed", "bGap", "bZeta"].forEach(id => $(id).addEventListener("input", renderBumps));
+$("bResBtn").addEventListener("click", () => { $("bSpeed").value = Math.round(F0 * (+$("bGap").value) / MPH); renderBumps(); });
+
+// ---------- 4.4 Euler vs RK4 ----------
+function maxErr(step, z, h) {
+  const f = freeRHS(z), n = Math.round(4 / h); let s = [0.1, 0], err = 0;
+  for (let i = 1; i <= n; i++) {
+    s = step(f, (i - 1) * h, s, h);
+    const e = Math.abs(s[0] - freeExact(z, i * h, 0.1, 0)[0]);
+    if (!isFinite(e)) return 1e3;
+    if (e > err) err = e;
+  }
+  return Math.min(err * 100, 1e3);
+}
+function renderNum() {
+  const c = colors();
+  const h = +$("nDt").value, z = +$("nZeta").value;
+  $("nDtVal").textContent = fmt(h, 3) + " s"; $("nZetaVal").textContent = fmt(z, 2);
+  const eL = stableLimit(z, ampEuler), rL = stableLimit(z, ampRK4);
+  $("nEL").textContent = eL < 0.0002 ? "never stable" : fmt(eL, 3) + " s";
+  $("nRL").textContent = rL >= 1.4999 ? "> 1.5 s" : fmt(rL, 3) + " s";
+  const T = 4, te = linspace(0, T, 400);
+  const ex = te.map(t => freeExact(z, t, 0.1, 0)[0] * 100);
+  const se = integrate(eulerStep, freeRHS(z), [0.1, 0], h, T), sr = integrate(rk4Step, freeRHS(z), [0.1, 0], h, T);
+  const clip = a => a.map(x => (isFinite(x) ? Math.max(-1e3, Math.min(1e3, x * 100)) : null));
+  const eE = maxErr(eulerStep, z, h), eR = maxErr(rk4Step, z, h);
+  $("nEE").textContent = eE >= 1e3 ? "blew up" : fmt(eE, eE < 0.1 ? 4 : 2) + " cm";
+  $("nRE").textContent = eR >= 1e3 ? "blew up" : (eR < 1e-3 ? eR.toExponential(1) : fmt(eR, eR < 0.1 ? 4 : 2)) + " cm";
+  draw("pNum", [
+    { x: te, y: ex, mode: "lines", line: { color: c.muted, width: 2 }, name: "exact" },
+    { x: se.t, y: clip(se.y), mode: "lines+markers", line: { color: c.warn, width: 1.2 }, marker: { size: 4 }, name: "Euler" },
+    { x: sr.t, y: clip(sr.y), mode: "markers", marker: { color: c.accent, size: 6 }, name: "RK4" }
+  ], layout("t (s)", "y (cm)", { range: [0, 4] }, { range: [-15, 15] }));
+  const hs = linspace(Math.log10(0.003), Math.log10(0.35), 28).map(x => Math.pow(10, x));
+  draw("pErr", [
+    { x: hs, y: hs.map(hh => maxErr(eulerStep, z, hh)), mode: "lines+markers", line: { color: c.warn }, marker: { size: 5 }, name: "Euler" },
+    { x: hs, y: hs.map(hh => Math.max(maxErr(rk4Step, z, hh), 1e-9)), mode: "lines+markers", line: { color: c.accent }, marker: { size: 5 }, name: "RK4" },
+    { x: [h, h], y: [1e-9, 1e3], mode: "lines", line: { color: c.ink, dash: "dash", width: 1 }, name: "current Δt", hoverinfo: "skip" }
+  ], layout("Δt (s)", "max error (cm)", { type: "log" }, { type: "log", range: [-9, 3], exponentformat: "power" }));
+}
+["nDt", "nZeta"].forEach(id => $(id).addEventListener("input", renderNum));
+
+// ---------- start ----------
+function renderAll() { renderExplorer(); renderSettle(); renderRes(); renderBumps(); renderNum(); drawRide(); }
+if (reduceMotion) setPlaying(false);
+rideRun();
+if (!ride.playing) { ride.t = (CAR.X0 + 2) / ride.sim.v; drawRide(); }
+renderExplorer(); renderSettle(); renderRes(); renderBumps(); renderNum();
+if (ride.playing) setPlaying(true);
+new ResizeObserver(drawRide).observe(rideCv);
+new ResizeObserver(drawRide).observe(stripCv);
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", renderAll);
+new MutationObserver(renderAll).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+</script>
+</body>
+</html>
